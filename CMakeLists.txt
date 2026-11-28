@@ -173,6 +173,7 @@ if(MSVC)
     set_property(TARGET GTA5Port PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     target_compile_options(GTA5Port PRIVATE
         /W3
+        /bigobj
         /permissive-
         /EHsc
         /fp:fast
@@ -182,6 +183,7 @@ if(MSVC)
         /wd4267
         /wd4018
         /wd4146
+        /wd4756
         /FImsvc_compat.h
         $<$<AND:$<C_COMPILER_ID:MSVC>,$<COMPILE_LANGUAGE:C>>:/experimental:c11atomics>
     )
