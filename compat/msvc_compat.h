@@ -25,6 +25,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <limits.h>
+#include <setjmp.h>
 #include <time.h>
 #include <sys/stat.h>
 
@@ -130,6 +132,32 @@ static __inline int setenv(const char *name, const char *value, int overwrite) {
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
+
+#ifndef _SSIZE_T_DEFINED
+#define _SSIZE_T_DEFINED
+typedef int64_t ssize_t;
+#endif
+#ifndef SSIZE_MAX
+#define SSIZE_MAX _I64_MAX
+#endif
+
+#ifndef _longjmp
+#define _longjmp longjmp
+#endif
+#ifndef lstat
+#define lstat stat
+#endif
+#ifndef F_GETFL
+#define F_GETFL 3
+#define F_SETFL 4
+#endif
+#ifndef O_ACCMODE
+#define O_ACCMODE 3
+#endif
+static __inline int fcntl(int fd, int cmd, ...) {
+    (void)fd; (void)cmd;
+    return 0;
+}
 
 typedef int clockid_t;
 

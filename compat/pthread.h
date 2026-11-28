@@ -145,6 +145,14 @@ static inline int pthread_setname_np(const char *name) {
     return 0;
 }
 
+static inline void pthread_exit(void *retval) {
+    (void)retval;
+    _endthreadex(0);
+}
+
+#define pthread_cleanup_push(routine, arg) do { void (*_pg_cu_fn)(void *) = (routine); void *_pg_cu_arg = (arg);
+#define pthread_cleanup_pop(execute) if (execute) { _pg_cu_fn(_pg_cu_arg); } } while (0)
+
 static inline int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr) {
     (void)attr;
     InitializeSRWLock(&mutex->srw);

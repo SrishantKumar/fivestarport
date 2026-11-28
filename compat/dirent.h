@@ -15,6 +15,7 @@ extern "C" {
 #define DT_REG     8
 
 struct dirent {
+    uint64_t d_ino;
     unsigned char d_type;
     char d_name[MAX_PATH];
 };
@@ -67,6 +68,15 @@ static inline int closedir(DIR *dirp) {
     if (dirp->handle != INVALID_HANDLE_VALUE) FindClose(dirp->handle);
     free(dirp);
     return 0;
+}
+
+static inline DIR *fdopendir(int fd) {
+    HANDLE h = (HANDLE)_get_osfhandle(fd);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    char path[MAX_PATH];
+    DWORD len = GetFinalPathNameByHandleA(h, path, MAX_PATH, FILE_NAME_NORMALIZED);
+    if (len == 0 || len >= MAX_PATH) return NULL;
+    return opendir(path);
 }
 
 #ifdef __cplusplus
