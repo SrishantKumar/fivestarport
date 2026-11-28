@@ -38,6 +38,7 @@
 #endif
 #endif
 #define __builtin_expect(x, v) (x)
+#define __builtin_available(...) 1
 #ifndef __cplusplus
 #ifndef inline
 #define inline __inline

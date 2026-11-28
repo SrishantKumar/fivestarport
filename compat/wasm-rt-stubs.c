@@ -33,6 +33,15 @@ extern "C" {
 
 void PGPerfCountersStart(void) {}
 
+int pg_get_gmtoff(void) {
+    TIME_ZONE_INFORMATION tzi;
+    DWORD r = GetTimeZoneInformation(&tzi);
+    long bias = tzi.Bias;
+    if (r == TIME_ZONE_ID_DAYLIGHT) bias += tzi.DaylightBias;
+    else if (r == TIME_ZONE_ID_STANDARD) bias += tzi.StandardBias;
+    return (int)(-bias * 60);
+}
+
 int PGPerfOverlaySample(double *watts, double *cores, double *pShare) {
     if (watts) *watts = 0.0;
     if (cores) *cores = 0.0;
