@@ -87,8 +87,12 @@ void pg_net_push_audio(const float *samples, uint32_t count) {
 }
 
 // Mod archive hooks (stubbed cleanly when no .oiv mods are loaded)
+#ifdef PG_HAS_GENERATED_GAME
+int pg_mods_for_archive(const char *enginePath, const PGModPiece **pieces) {
+#else
 typedef struct { const char *inner; uint64_t offset, length; uint32_t low, high; int resource; } PGModPieceStub;
 int pg_mods_for_archive(const char *enginePath, const PGModPieceStub **pieces) {
+#endif
     (void)enginePath;
     if (pieces) *pieces = NULL;
     return 0;
