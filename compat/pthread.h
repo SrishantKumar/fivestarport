@@ -38,6 +38,21 @@ typedef int pthread_condattr_t;
 #define PTHREAD_MUTEX_INITIALIZER { SRWLOCK_INIT }
 #define PTHREAD_COND_INITIALIZER { CONDITION_VARIABLE_INIT }
 
+typedef INIT_ONCE pthread_once_t;
+#define PTHREAD_ONCE_INIT INIT_ONCE_STATIC_INIT
+
+static inline BOOL CALLBACK pg_pthread_once_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    (void)once; (void)ctx;
+    void (*fn)(void) = (void (*)(void))param;
+    if (fn) fn();
+    return TRUE;
+}
+
+static inline int pthread_once(pthread_once_t *once_control, void (*init_routine)(void)) {
+    InitOnceExecuteOnce(once_control, pg_pthread_once_cb, (PVOID)init_routine, NULL);
+    return 0;
+}
+
 #define QOS_CLASS_USER_INTERACTIVE 0x21
 #define QOS_CLASS_USER_INITIATED   0x19
 #define QOS_CLASS_UTILITY          0x11

@@ -15,6 +15,22 @@
 #define MAP_ANON      MAP_ANONYMOUS
 #define MAP_FAILED    ((void *)-1)
 
+#define MADV_NORMAL        0
+#define MADV_FREE_REUSABLE 7
+#define MADV_FREE_REUSE    8
+#define MINCORE_INCORE     0x1
+#define MINCORE_PAGED_OUT  0x20
+
+static inline int madvise(void *addr, size_t len, int advice) {
+    (void)addr; (void)len; (void)advice;
+    return 0;
+}
+
+static inline int mincore(const void *addr, size_t len, char *vec) {
+    (void)addr; (void)len; (void)vec;
+    return -1;
+}
+
 static inline void *mmap(void *addr, size_t len, int prot, int flags, int fd, long long offset) {
     (void)addr; (void)flags; (void)fd; (void)offset;
     DWORD p = (prot & PROT_WRITE) ? PAGE_READWRITE : (prot & PROT_READ) ? PAGE_READONLY : PAGE_NOACCESS;

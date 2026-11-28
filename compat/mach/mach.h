@@ -1,15 +1,37 @@
 #pragma once
 #include <windows.h>
 #include <stdint.h>
+#include <string.h>
 
 typedef int kern_return_t;
 typedef int mach_port_t;
 typedef int task_t;
 typedef int *task_info_t;
 typedef unsigned int mach_msg_type_number_t;
+typedef unsigned int natural_t;
+typedef uint64_t vm_address_t;
+typedef uint64_t vm_size_t;
+typedef int *vm_region_recurse_info_t;
+
 #define KERN_SUCCESS 0
 #define TASK_VM_INFO 22
 #define TASK_BASIC_INFO 5
+#define vm_page_size 4096
+
+typedef struct {
+    int is_submap;
+    uint64_t pages_dirtied;
+    uint64_t pages_swapped_out;
+    unsigned int user_tag;
+} vm_region_submap_info_data_64_t;
+#define VM_REGION_SUBMAP_INFO_COUNT_64 (sizeof(vm_region_submap_info_data_64_t) / sizeof(uint32_t))
+
+static inline kern_return_t vm_region_recurse_64(mach_port_t target_task, vm_address_t *address, vm_size_t *size,
+                                                 natural_t *nesting_depth, vm_region_recurse_info_t info,
+                                                 mach_msg_type_number_t *infoCnt) {
+    (void)target_task; (void)address; (void)size; (void)nesting_depth; (void)info; (void)infoCnt;
+    return -1;
+}
 
 typedef struct {
     uint64_t virtual_size;

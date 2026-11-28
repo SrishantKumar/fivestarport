@@ -2,6 +2,9 @@
 #ifndef PG_MSVC_COMPAT_H
 #define PG_MSVC_COMPAT_H
 
+#ifndef _USE_MATH_DEFINES
+#define _USE_MATH_DEFINES
+#endif
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -122,6 +125,52 @@ static __inline int setenv(const char *name, const char *value, int overwrite) {
 #endif
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
+#endif
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+typedef int clockid_t;
+
+#ifndef gmtime_r
+#define gmtime_r(t, tm_out) (gmtime_s((tm_out), (t)) == 0 ? (tm_out) : NULL)
+#endif
+#ifndef localtime_r
+#define localtime_r(t, tm_out) (localtime_s((tm_out), (t)) == 0 ? (tm_out) : NULL)
+#endif
+
+static __inline int pg_nanosleep(const struct timespec *req, struct timespec *rem) {
+    (void)rem;
+    if (!req) return -1;
+    DWORD ms = (DWORD)(req->tv_sec * 1000LL + (req->tv_nsec + 999999LL) / 1000000LL);
+    Sleep(ms);
+    return 0;
+}
+#define nanosleep pg_nanosleep
+
+static __inline const char *pg_strcasestr(const char *haystack, const char *needle) {
+    if (!haystack || !needle) return NULL;
+    if (!*needle) return haystack;
+    size_t nlen = strlen(needle);
+    for (; *haystack; haystack++) {
+        if (_strnicmp(haystack, needle, nlen) == 0) return haystack;
+    }
+    return NULL;
+}
+#define strcasestr pg_strcasestr
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#ifndef __ATOMIC_RELAXED
+#define __ATOMIC_RELAXED 0
+#define __ATOMIC_CONSUME 1
+#define __ATOMIC_ACQUIRE 2
+#define __ATOMIC_RELEASE 3
+#define __ATOMIC_ACQ_REL 4
+#define __ATOMIC_SEQ_CST 5
+#endif
+#define __atomic_load_n(ptr, memorder) (MemoryBarrier(), *(ptr))
+#define __atomic_store_n(ptr, val, memorder) do { MemoryBarrier(); *(ptr) = (val); MemoryBarrier(); } while (0)
 #endif
 
 #endif // PG_MSVC_COMPAT_H
