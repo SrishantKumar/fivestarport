@@ -18,6 +18,7 @@ static DWORD WINAPI AudioThreadMain(LPVOID) {
     IMMDevice *device = nullptr;
     IAudioClient *client = nullptr;
     IAudioRenderClient *render = nullptr;
+    UINT32 bufferFrames = 0;
 
     HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator));
     if (FAILED(hr) || !enumerator) goto cleanup;
@@ -47,8 +48,7 @@ static DWORD WINAPI AudioThreadMain(LPVOID) {
         if (FAILED(hr)) goto cleanup;
     }
 
-    UINT32 bufferFrames = 0;
-    client->GetBufferSize(&bufferFrames);
+    hr = client->GetBufferSize(&bufferFrames);
     hr = client->GetService(IID_PPV_ARGS(&render));
     if (FAILED(hr) || !render) goto cleanup;
 

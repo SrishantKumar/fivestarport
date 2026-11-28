@@ -1,6 +1,7 @@
 #include "WinHost.h"
 #include "EngineHost.h"
 #include "imgui_impl_win32.h"
+#include <objbase.h>
 #include <string>
 #include <vector>
 #include <chrono>

@@ -5,6 +5,28 @@
 #include <time.h>
 #include <windows.h>
 
+#ifdef PG_HAS_GENERATED_GAME
+#include "HostInternal.h"
+#include "WasmFutex.h"
+void *pg_win_pointer(void *host, uint64_t address, uint64_t size) {
+    return pg_pointer((struct w2c_env *)host, address, size);
+}
+uint64_t pg_win_mem_size(void *host) {
+    return ((struct w2c_env *)host)->memory.size;
+}
+uint32_t pg_win_atomic_wait32(void *host, uint64_t offset, uint32_t expected, uint64_t timeout) {
+    return pg_atomic_wait32(&((struct w2c_env *)host)->memory, offset, expected, timeout);
+}
+uint32_t pg_win_atomic_notify(void *host, uint64_t offset, uint32_t count) {
+    return pg_atomic_notify(&((struct w2c_env *)host)->memory, offset, count);
+}
+#else
+void *pg_win_pointer(void *host, uint64_t address, uint64_t size) { (void)host; (void)address; (void)size; return NULL; }
+uint64_t pg_win_mem_size(void *host) { (void)host; return 0; }
+uint32_t pg_win_atomic_wait32(void *host, uint64_t offset, uint32_t expected, uint64_t timeout) { (void)host; (void)offset; (void)expected; (void)timeout; return 0; }
+uint32_t pg_win_atomic_notify(void *host, uint64_t offset, uint32_t count) { (void)host; (void)offset; (void)count; return 0; }
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

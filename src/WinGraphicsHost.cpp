@@ -2,7 +2,6 @@
 #include "WinShaderTranslate.hpp"
 #include "NativeGraphics.h"
 #include "EngineHost.h"
-#include "WasmFutex.h"
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <d3dcompiler.h>

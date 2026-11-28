@@ -1,7 +1,5 @@
 #include "WinHost.h"
-#include "HostInternal.h"
 #include "EngineHost.h"
-#include "WasmFutex.h"
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <vector>
@@ -12,6 +10,13 @@
 #include <cstring>
 #include <algorithm>
 
+extern "C" {
+void *pg_win_pointer(void *host, uint64_t address, uint64_t size);
+uint64_t pg_win_mem_size(void *host);
+uint32_t pg_win_atomic_wait32(void *host, uint64_t offset, uint32_t expected, uint64_t timeout);
+uint32_t pg_win_atomic_notify(void *host, uint64_t offset, uint32_t count);
+}
+
 static std::string g_localDataRoot;
 static std::string g_shadersDir;
 static std::vector<std::pair<std::string, uint64_t>> g_assetFiles;
@@ -20,8 +25,8 @@ static std::atomic<uint64_t> g_bytesRead{0};
 static std::atomic<uint64_t> g_requestsDone{0};
 static std::atomic<uint64_t> g_requestsFailed{0};
 
-static struct w2c_env *g_assetHost = nullptr;
-static u64 g_assetTable = 0;
+static void *g_assetHost = nullptr;
+static uint64_t g_assetTable = 0;
 
 static void EnsureDirRecursive(const std::string &path) {
     if (path.empty()) return;
@@ -203,7 +208,7 @@ static int64_t ReadLocalAsset(uint32_t id, uint64_t offset, void *dest, uint32_t
 
 static DWORD WINAPI AssetWorkerThread(LPVOID param) {
     (void)param;
-    auto *table = reinterpret_cast<std::atomic<int32_t> *>(pg_pointer(g_assetHost, g_assetTable, 64));
+    auto *table = reinterpret_cast<std::atomic<int32_t> *>(pg_win_pointer(g_assetHost, g_assetTable, 64));
     for (;;) {
         int32_t bell = table[0].load(std::memory_order_acquire);
         int count = table[1].load(std::memory_order_acquire);
@@ -211,7 +216,7 @@ static DWORD WINAPI AssetWorkerThread(LPVOID param) {
 
         for (int i = 0; i < count; i++) {
             uint64_t address = g_assetTable + (16ULL + (uint64_t)i * 16ULL) * 4ULL;
-            auto *slot = reinterpret_cast<std::atomic<int32_t> *>(pg_pointer(g_assetHost, address, 64));
+            auto *slot = reinterpret_cast<std::atomic<int32_t> *>(pg_win_pointer(g_assetHost, address, 64));
             int32_t expected = 1;
             if (!slot[0].compare_exchange_strong(expected, 3, std::memory_order_acq_rel)) continue;
 
@@ -222,16 +227,16 @@ static DWORD WINAPI AssetWorkerThread(LPVOID param) {
             uint64_t dest = (uint32_t)slot[4].load(std::memory_order_acquire) |
                             ((uint64_t)(uint32_t)slot[5].load(std::memory_order_acquire) << 32);
 
-            wasm_rt_shared_memory_t *memory = &g_assetHost->memory;
+            uint64_t memSize = pg_win_mem_size(g_assetHost);
             int64_t result = -1;
-            if (dest <= memory->size && (uint64_t)len <= memory->size - dest) {
-                result = ReadLocalAsset(id, off, pg_pointer(g_assetHost, dest, len), len);
+            if (dest <= memSize && (uint64_t)len <= memSize - dest) {
+                result = ReadLocalAsset(id, off, pg_win_pointer(g_assetHost, dest, len), len);
             }
             slot[7].store((int32_t)result, std::memory_order_release);
             slot[0].store(2, std::memory_order_release);
-            pg_atomic_notify(memory, address, UINT32_MAX);
+            pg_win_atomic_notify(g_assetHost, address, UINT32_MAX);
         }
-        pg_atomic_wait32(&g_assetHost->memory, g_assetTable, bell, 10000000);
+        pg_win_atomic_wait32(g_assetHost, g_assetTable, (uint32_t)bell, 10000000);
     }
     return 0;
 }
@@ -261,7 +266,7 @@ void pg_assets_configure(const char *manifest, const char *root) {
 
 void pg_assets_prewarm(void) {}
 
-void w2c_env_wasm_httpfs_io_start_js(struct w2c_env *host, u64 table) {
+void w2c_env_wasm_httpfs_io_start_js(void *host, uint64_t table) {
     if (g_assetTable) return;
     g_assetHost = host;
     g_assetTable = table;
