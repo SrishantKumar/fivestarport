@@ -1,0 +1,89 @@
+name: Build Windows Executable (fivestarport)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build Configuration'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Release
+          - RelWithDebInfo
+          - Debug
+
+jobs:
+  build-windows:
+    name: Build Native Windows x64 Executable
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.28.x'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch Pre-Generated AOT Engine Sources (Optional)
+        shell: pwsh
+        run: |
+          $assetUrl = "https://github.com/SrishantKumar/GTA5forWin/releases/download/v0.1.0-assets/engine-generated.tar.gz"
+          Write-Host "Checking for precompiled AOT engine sources..."
+          try {
+            Invoke-WebRequest -Uri $assetUrl -OutFile "engine-generated.tar.gz" -TimeoutSec 300
+            tar -xzf engine-generated.tar.gz
+            Remove-Item "engine-generated.tar.gz" -Force
+            if (Test-Path "app/Generated") {
+              New-Item -ItemType Directory -Force -Path engine/Generated | Out-Null
+              Copy-Item app/Generated/* -Destination engine/Generated -Recurse -Force
+              Remove-Item app -Recurse -Force
+            }
+          } catch {
+            Write-Warning "Precompiled AOT engine archive not downloaded: $_"
+          }
+
+          if (Test-Path "engine/Generated/game.h") {
+            Write-Host "[SUCCESS] AOT Game Engine found in engine/Generated!"
+          } else {
+            Write-Host "[INFO] Building native host shell (add engine/Generated/ for full AOT engine)."
+          }
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -B build -S . -A x64 -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }}
+
+      - name: Build GTA5Port.exe
+        run: |
+          cmake --build build --config ${{ github.event.inputs.build_type || 'Release' }} --parallel
+
+      - name: Stage Artifact
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem -Path build -Recurse -Filter "GTA5Port.exe" | Select-Object -First 1
+          if (-not $bin) { Write-Error "GTA5Port.exe not found!"; exit 1 }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item $bin.FullName -Destination dist\GTA5Port.exe
+          Copy-Item README.md -Destination dist\README.txt -ErrorAction SilentlyContinue
+
+      - name: Upload Windows Executable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fivestarport-win64-${{ github.event.inputs.build_type || 'Release' }}
+          path: dist
+          if-no-files-found: error

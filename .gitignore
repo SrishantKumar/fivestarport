@@ -1,0 +1,13 @@
+build/
+dist/
+*.exe
+*.obj
+*.pdb
+*.ilk
+.DS_Store
+._*
+engine/Generated/*.c
+engine/Generated/*.h
+engine/Generated/*.inc
+engine/Generated/*.tsv
+!engine/Generated/.gitkeep
