@@ -110,6 +110,29 @@ bool PGModFileProblem(const char *path, char *why, size_t n) {
     return false;
 }
 
+uint64_t clock_gettime_nsec_np(int clk_id) {
+    (void)clk_id;
+    static LARGE_INTEGER freq = {0};
+    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    return (uint64_t)((now.QuadPart * 1000000000ULL) / (uint64_t)freq.QuadPart);
+}
+
+const char *PGSelectedGameLanguage(void) {
+    return "english";
+}
+
+const char *pg_app_symbol(uintptr_t pc) {
+    (void)pc;
+    return NULL;
+}
+
+uint32_t pg_opus_frame(void *instance, uint64_t st, uint64_t data, uint32_t len, uint64_t pcm, uint32_t frameSize, uint32_t *result) {
+    (void)instance; (void)st; (void)data; (void)len; (void)pcm; (void)frameSize; (void)result;
+    return 0;
+}
+
 #ifdef __cplusplus
 }
 #endif

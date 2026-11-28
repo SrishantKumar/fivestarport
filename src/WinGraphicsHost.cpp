@@ -948,6 +948,9 @@ int PGTextureRatioPercent(void) { return 100; }
 void PGNoteTextureRatio(int64_t gpuBytes, int64_t gameBytes) { (void)gpuBytes; (void)gameBytes; }
 double PGRenderedFramesPerSecond(void) { return G.fps.load(); }
 uint64_t PGGPUTextureBytes(void) { return 0; }
+uint64_t PGGPUBufferBytes(void) { return 0; }
+uint64_t PGFrameRingBytes(void) { return 0; }
+uint64_t PGConstantCopyBytes(void) { return 0; }
 double PGGPUFrameMilliseconds(void) { return 0.0; }
 void PGCaptureNativeFrame(const char *name) { (void)name; }
 void PGQueueTestShot(const char *name, int stripLists, int nanClamp) { (void)name; (void)stripLists; (void)nanClamp; }
