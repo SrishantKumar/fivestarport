@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #define OS_SYNC_WAIT_ON_ADDRESS_NONE 0
+#define OS_SYNC_WAKE_BY_ADDRESS_NONE 0
 #define OS_CLOCK_MACH_ABSOLUTE_TIME 0
 
 static inline int os_sync_wait_on_address(void *addr, uint64_t value, size_t size, uint32_t flags) {
