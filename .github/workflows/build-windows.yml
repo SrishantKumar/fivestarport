@@ -66,10 +66,29 @@ jobs:
       - name: Configure CMake
         shell: pwsh
         run: |
-          if (Get-Command ninja -ErrorAction SilentlyContinue) {
-            cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }}
+          $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
+          if (-not $clangCl -and (Test-Path "C:\Program Files\LLVM\bin\clang-cl.exe")) {
+            $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
+            $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
+          }
+          if (-not $clangCl) {
+            $vsClang = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter "clang-cl.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($vsClang) {
+              $env:PATH = "$($vsClang.DirectoryName);$env:PATH"
+              $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
+            }
+          }
+          $ccArgs = @()
+          if ($clangCl) {
+            Write-Host "Using Clang-CL: $($clangCl.Source)"
+            $ccArgs = @("-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl")
           } else {
-            cmake -G "NMake Makefiles" -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }}
+            Write-Warning "clang-cl not found; falling back to MSVC cl.exe"
+          }
+          if (Get-Command ninja -ErrorAction SilentlyContinue) {
+            cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }} @ccArgs
+          } else {
+            cmake -G "NMake Makefiles" -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }} @ccArgs
           }
 
       - name: Build GTA5Port.exe

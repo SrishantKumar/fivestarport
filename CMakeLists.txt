@@ -186,6 +186,7 @@ if(MSVC)
         /wd4756
         /FImsvc_compat.h
         $<$<AND:$<C_COMPILER_ID:MSVC>,$<COMPILE_LANGUAGE:C>>:/experimental:c11atomics>
+        $<$<AND:$<C_COMPILER_ID:Clang>,$<COMPILE_LANGUAGE:C>>:-Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-int-conversion -Wno-unused-value -Wno-parentheses-equality>
     )
     target_link_options(GTA5Port PRIVATE "/MANIFEST:NO")
 endif()
