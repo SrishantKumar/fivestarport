@@ -19,7 +19,7 @@ set BUILD_TYPE=Release
 if not "%~1"=="" set BUILD_TYPE=%~1
 
 echo Configuring CMake (%BUILD_TYPE%)...
-cmake -B build -S . -A x64 -DCMAKE_BUILD_TYPE=%BUILD_TYPE%
+cmake -G "Visual Studio 17 2022" -A x64 -B build -S . -DCMAKE_BUILD_TYPE=%BUILD_TYPE%
 if errorlevel 1 (
     echo [ERROR] CMake configuration failed.
     exit /b 1
