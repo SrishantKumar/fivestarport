@@ -1,13 +1,8 @@
-build/
-dist/
+/target/
+/dist/
+ui-smoke*.png
+ui-smoke*.txt
 *.exe
-*.obj
 *.pdb
-*.ilk
 .DS_Store
 ._*
-engine/Generated/*.c
-engine/Generated/*.h
-engine/Generated/*.inc
-engine/Generated/*.tsv
-!engine/Generated/.gitkeep

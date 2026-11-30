@@ -4,16 +4,9 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-    inputs:
-      build_type:
-        description: 'Build Configuration'
-        required: true
-        default: 'Release'
-        type: choice
-        options:
-          - Release
-          - RelWithDebInfo
-          - Debug
+
+permissions:
+  contents: read
 
 jobs:
   build-windows:
@@ -24,89 +17,34 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up MSVC Developer Command Prompt
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Set up CMake
-        uses: jwlawson/actions-setup-cmake@v2
-        with:
-          cmake-version: '3.28.x'
+      - name: Run Tests
+        run: cargo test --locked --all-targets -- --test-threads=1
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Build FiveStarPort Windows Executable
+        run: cargo build --locked --release
 
-      - name: Fetch Pre-Generated AOT Engine Sources (Optional)
+      - name: Smoke Test Native Windows GUI
         shell: pwsh
         run: |
-          $assetUrl = "https://github.com/SrishantKumar/GTA5forWin/releases/download/v0.1.0-assets/engine-generated.tar.gz"
-          Write-Host "Checking for precompiled AOT engine sources..."
-          try {
-            Invoke-WebRequest -Uri $assetUrl -OutFile "engine-generated.tar.gz" -TimeoutSec 300
-            tar -xzf engine-generated.tar.gz
-            Remove-Item "engine-generated.tar.gz" -Force
-            if (Test-Path "app/Generated") {
-              New-Item -ItemType Directory -Force -Path engine/Generated | Out-Null
-              Copy-Item app/Generated/* -Destination engine/Generated -Recurse -Force
-              Remove-Item app -Recurse -Force
-            }
-          } catch {
-            Write-Warning "Precompiled AOT engine archive not downloaded: $_"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/gta-browser-launcher.exe dist/GTA5-FiveStarPort.exe
+          Copy-Item README.md dist/README.md -ErrorAction SilentlyContinue
+          $smokePath = Join-Path (Get-Location).Path 'ui-smoke.png'
+          $process = Start-Process -FilePath '.\target\release\gta-browser-launcher.exe' -WorkingDirectory (Get-Location).Path -ArgumentList '--ui-smoke', '--no-open', '--ui-screenshot', ('"' + $smokePath + '"') -WindowStyle Hidden -PassThru -Wait -RedirectStandardError 'ui-smoke-stderr.txt' -RedirectStandardOutput 'ui-smoke-stdout.txt'
+          if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $smokePath)) {
+            Get-Content ui-smoke-stderr.txt, ui-smoke-stdout.txt -ErrorAction SilentlyContinue
+            throw "Native GUI smoke test failed (exit=$($process.ExitCode), screenshot=$smokePath)"
           }
-
-          if (Test-Path "engine/Generated/game.h") {
-            Write-Host "[SUCCESS] AOT Game Engine found in engine/Generated!"
-          } else {
-            Write-Host "[INFO] Building native host shell (add engine/Generated/ for full AOT engine)."
-          }
-
-      - name: Configure CMake
-        shell: pwsh
-        run: |
-          $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
-          if (-not $clangCl -and (Test-Path "C:\Program Files\LLVM\bin\clang-cl.exe")) {
-            $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
-            $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
-          }
-          if (-not $clangCl) {
-            $vsClang = Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -Recurse -Filter "clang-cl.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($vsClang) {
-              $env:PATH = "$($vsClang.DirectoryName);$env:PATH"
-              $clangCl = Get-Command clang-cl -ErrorAction SilentlyContinue
-            }
-          }
-          $ccArgs = @()
-          if ($clangCl) {
-            Write-Host "Using Clang-CL: $($clangCl.Source)"
-            $ccArgs = @("-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl")
-          } else {
-            Write-Warning "clang-cl not found; falling back to MSVC cl.exe"
-          }
-          if (Get-Command ninja -ErrorAction SilentlyContinue) {
-            cmake -G Ninja -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }} @ccArgs
-          } else {
-            cmake -G "NMake Makefiles" -B build -S . -DCMAKE_BUILD_TYPE=${{ github.event.inputs.build_type || 'Release' }} @ccArgs
-          }
-
-      - name: Build GTA5Port.exe
-        run: |
-          cmake --build build --config ${{ github.event.inputs.build_type || 'Release' }} --parallel
-
-      - name: Stage Artifact
-        shell: pwsh
-        run: |
-          $bin = Get-ChildItem -Path build -Recurse -Filter "GTA5Port.exe" | Select-Object -First 1
-          if (-not $bin) { Write-Error "GTA5Port.exe not found!"; exit 1 }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item $bin.FullName -Destination dist\GTA5Port.exe
-          Copy-Item README.md -Destination dist\README.txt -ErrorAction SilentlyContinue
 
       - name: Upload Windows Executable Artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: fivestarport-win64-${{ github.event.inputs.build_type || 'Release' }}
-          path: dist
+          name: FiveStarPort-Windows-x64
+          path: |
+            dist/*
+            ui-smoke.png
           if-no-files-found: error
