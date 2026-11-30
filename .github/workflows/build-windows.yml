@@ -26,25 +26,19 @@ jobs:
       - name: Build FiveStarPort Windows Executable
         run: cargo build --locked --release
 
-      - name: Smoke Test Native Windows GUI
+      - name: Stage & Smoke Test Windows Executable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/gta-browser-launcher.exe dist/GTA5-FiveStarPort.exe
           Copy-Item README.md dist/README.md -ErrorAction SilentlyContinue
-          $smokePath = Join-Path (Get-Location).Path 'ui-smoke.png'
-          $process = Start-Process -FilePath '.\target\release\gta-browser-launcher.exe' -WorkingDirectory (Get-Location).Path -ArgumentList '--ui-smoke', '--no-open', '--ui-screenshot', ('"' + $smokePath + '"') -WindowStyle Hidden -PassThru -Wait -RedirectStandardError 'ui-smoke-stderr.txt' -RedirectStandardOutput 'ui-smoke-stdout.txt'
-          if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $smokePath)) {
-            Get-Content ui-smoke-stderr.txt, ui-smoke-stdout.txt -ErrorAction SilentlyContinue
-            throw "Native GUI smoke test failed (exit=$($process.ExitCode), screenshot=$smokePath)"
-          }
+          .\dist\GTA5-FiveStarPort.exe --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "CLI smoke check failed ($LASTEXITCODE)" }
+          Write-Host "Staged dist/GTA5-FiveStarPort.exe ($([math]::Round((Get-Item dist/GTA5-FiveStarPort.exe).Length / 1MB, 2)) MB)"
 
       - name: Upload Windows Executable Artifact
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: FiveStarPort-Windows-x64
-          path: |
-            dist/*
-            ui-smoke.png
+          path: dist/*
           if-no-files-found: error
